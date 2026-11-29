@@ -1,0 +1,58 @@
+name: Build Web App
+ 
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+ 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+ 
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+ 
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+ 
+      - run: |
+          PROJECT_NAME=$(awk '/^name:/ {print $2; exit}' pubspec.yaml)
+          flutter create --platforms=web --org com.student --project-name "$PROJECT_NAME" .
+ 
+      - run: flutter pub add sqflite_common_ffi_web
+ 
+      - run: dart run sqflite_common_ffi_web:setup
+ 
+      - name: Web start file
+        run: |
+          cat > lib/main_web.dart <<'EOF'
+          import 'package:sqflite/sqflite.dart';
+          import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
+          import 'main.dart' as app;
+ 
+          Future<void> main() async {
+            databaseFactory = databaseFactoryFfiWebNoWebWorker;
+            await app.main();
+          }
+          EOF
+ 
+      - run: flutter build web --release -t lib/main_web.dart --base-href "/${{ github.event.repository.name }}/"
+ 
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+ 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
