@@ -37,7 +37,7 @@ jobs:
  
           Future<void> main() async {
             databaseFactory = databaseFactoryFfiWebNoWebWorker;
-            await app.main();
+            app.main();
           }
           EOF
  
